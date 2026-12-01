@@ -63,3 +63,22 @@ export interface ResultadoLancamento {
   criados: { fornecedor: boolean; faturado: boolean; despesas: string[] };
   reativados: string[];
 }
+
+export interface RagTrecho {
+  chave: string;
+  titulo: string;
+  texto: string;
+  score: number | null;
+}
+
+export interface RagResposta {
+  modo: 'SIMPLES' | 'SEMANTICO';
+  pergunta: string;
+  resposta: string;
+  termos?: string[];
+  totalDocumentos: number;
+  modeloLlm: string;
+  modeloEmbedding?: string;
+  indexacao?: { novosOuAlterados: number; removidos: number; dimensoes: number };
+  contexto: RagTrecho[];
+}

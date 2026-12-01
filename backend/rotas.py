@@ -9,6 +9,7 @@ from typing import List, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+import rag
 import servicos
 from auth import usuario_atual
 from db import transacao
@@ -318,3 +319,42 @@ def lancar_nota(nota: NotaFiscalData):
             return servicos.lancar_nota(conn, nota)
     except ErroNegocio as e:
         raise erro_http(e)
+
+
+# ============================================================
+# RAG: perguntas em linguagem natural sobre o banco (Etapa 3)
+# ============================================================
+
+
+class PerguntaIn(BaseModel):
+    pergunta: str
+
+
+@protegido.post("/rag/simples")
+def rag_simples(dados: PerguntaIn):
+    """RAG SIMPLES: recuperação por palavras-chave + resposta da LLM."""
+    try:
+        with transacao() as conn:
+            return rag.consultar_simples(conn, dados.pergunta)
+    except rag.ErroRag as e:
+        raise HTTPException(status_code=e.status, detail=e.mensagem)
+
+
+@protegido.post("/rag/semantica")
+def rag_semantica(dados: PerguntaIn):
+    """RAG EMBEDDINGS: recuperação semântica (cosseno) + resposta da LLM."""
+    try:
+        with transacao() as conn:
+            return rag.consultar_semantica(conn, dados.pergunta)
+    except rag.ErroRag as e:
+        raise HTTPException(status_code=e.status, detail=e.mensagem)
+
+
+@protegido.post("/rag/indexar")
+def rag_indexar():
+    """Recalcula os embeddings (só o que mudou) sem fazer pergunta."""
+    try:
+        with transacao() as conn:
+            return rag.sincronizar_embeddings(conn)
+    except rag.ErroRag as e:
+        raise HTTPException(status_code=e.status, detail=e.mensagem)

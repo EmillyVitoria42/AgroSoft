@@ -13,6 +13,8 @@ O AgroSoft tem como objetivo reduzir o trabalho manual no controle financeiro de
 - **Lançar NF-e**: upload do PDF do DANFE → extração com IA → **consulta ao banco** informando se
   FORNECEDOR, FATURADO e DESPESA **EXISTEM (com ID) ou NÃO EXISTEM** → ao confirmar, o sistema cria o
   que faltar, registra o movimento (conta a pagar) com sua parcela e avisa que foi lançado com sucesso;
+- **Consulta IA (RAG)** (Etapa 3): pergunta em português sobre os dados do banco, respondida pela LLM
+  com **RAG Simples** (palavras-chave) e **RAG Semântico** (embeddings), com botão para comparar os dois;
 - **Manter Fornecedor / Cliente**, **Manter Faturado**, **Manter Tipo de Despesa**,
   **Manter Tipo de Receita**;
 - **Contas a Pagar** e **Contas a Receber**, com uma ou mais classificações e uma ou mais parcelas
@@ -110,6 +112,7 @@ Copie `backend/.env.example` para `backend/.env` e preencha:
 ```env
 GROQ_API_KEY=SUA_CHAVE_AQUI
 GROQ_MODEL=openai/gpt-oss-20b
+GEMINI_API_KEY=SUA_CHAVE_DO_GOOGLE_AI_STUDIO
 AUTH_LOGIN=admin
 AUTH_PASSWORD=agrosoft123
 DATABASE_URL=postgresql://agrosoft:agrosoft123@localhost:5432/agrosoft
@@ -217,6 +220,9 @@ Todos exigem login (`Authorization: Bearer <token>`), exceto `POST /api/login` e
 | GET                 | `/api/versao`            | código (hash) da última atualização no GitHub     |
 | POST                | `/api/extrair-nota`      | PDF → dados extraídos pela IA                     |
 | POST                | `/api/analisar-nota`     | consulta o banco: EXISTE (ID) / NÃO EXISTE        |
+| POST                | `/api/rag/simples`       | RAG simples: pergunta → busca por palavras-chave → LLM |
+| POST                | `/api/rag/semantica`     | RAG embeddings: pergunta → busca semântica → LLM  |
+| POST                | `/api/rag/indexar`       | (re)calcula os embeddings (só o que mudou)        |
 | POST                | `/api/lancar-nota`       | cria o que falta + movimento + parcela(s)         |
 | GET/POST/PUT/DELETE | `/api/pessoas`           | fornecedor/cliente e faturado (DELETE = inativar) |
 | GET/POST/PUT/DELETE | `/api/classificacoes`    | tipos de despesa e de receita                     |
@@ -270,8 +276,8 @@ O FastAPI entrega o site compilado (`frontend/dist`) **e** a API, então basta *
 - Build: `pip install -r backend/requirements.txt && cd frontend && npm install && npm run build`
 - Start: `cd backend && uvicorn main:app --host 0.0.0.0 --port $PORT`
 
-Variáveis de ambiente do Web Service: `GROQ_API_KEY`, `GROQ_MODEL`, `AUTH_LOGIN`, `AUTH_PASSWORD`
-e `DATABASE_URL` (a connection string do Neon, terminada em `?sslmode=require`).
+Variáveis de ambiente do Web Service: `GROQ_API_KEY`, `GROQ_MODEL`, `GEMINI_API_KEY`, `AUTH_LOGIN`, `AUTH_PASSWORD`
+e `DATABASE_URL` (a connection string do Neon, terminada em `?sslmode=require`). A `GEMINI_API_KEY` é necessária para o RAG Semântico; sem ela, o RAG Simples continua disponível.
 O código da última atualização vem de `RENDER_GIT_COMMIT` (o Render define automaticamente).
 
 > No plano gratuito, o Render "dorme" após 15 minutos sem acessos e leva cerca de 1 minuto para
@@ -307,6 +313,29 @@ pg_restore --no-owner -d "$DATABASE_URL" backup_agrosoft.dump
 > (_server version mismatch_), faça o backup pelo painel do Neon, em **Backup & Restore**.
 > Nunca envie o arquivo de backup para o GitHub: ele contém os dados do sistema.
 
+## Consulta com RAG (Etapa 3)
+
+Tela **Consulta IA (RAG)**: o usuário digita uma pergunta sobre o banco e recebe uma resposta elaborada
+pela LLM (Groq), baseada **somente** em trechos recuperados do PostgreSQL.
+
+```text
+pergunta → recuperação (top 8 documentos) → prompt com o contexto → LLM → resposta
+```
+
+"Documentos" são textos montados a partir do banco (`backend/rag.py`): um por movimento (com fornecedor,
+faturado, classificação, itens e parcelas), um por cadastro, e um **resumo geral** com totais (sempre enviado
+à LLM, para perguntas de soma/quantidade).
+
+| Modo | Como recupera | Ponto forte |
+| ---- | ------------- | ----------- |
+| **RAG Simples** | tira as palavras vazias da pergunta e pontua cada documento pelos termos encontrados (casando pelo radical: "fornecedores" ↔ "fornecedor") | rápido, sem custo, ótimo para nomes, números e CNPJ |
+| **RAG Embeddings** | pergunta e documentos viram vetores (Gemini `gemini-embedding-001`, 768 dimensões); recupera pelos de maior similaridade do cosseno | entende sentido: "diesel" encontra "combustível" |
+
+Os vetores ficam na tabela `rag_embeddings` (array de números, sem extensões) e são atualizados de forma
+incremental: só documentos novos ou alterados (comparação por hash) geram nova chamada de embedding.
+
+Teste (sem internet/banco): `cd backend && python testar_rag.py`.
+
 ## Evolução do banco nas próximas etapas
 
 As tabelas são criadas com `CREATE TABLE IF NOT EXISTS`, o que **não altera** tabelas já
@@ -322,6 +351,7 @@ Assim os dados já lançados são preservados.
 ## Status do projeto
 
 - Etapa 1: upload e extração/classificação de notas fiscais com IA.
+- Etapa 3: consulta com RAG simples e RAG com embeddings (tela "Consulta IA (RAG)").
 - Etapa 2: análise no banco (EXISTE / NÃO EXISTE), criação de fornecedor/faturado/despesa, lançamento
   do movimento e parcela, cadastros com inativação/reativação, contas a pagar/receber, login e código
   da última atualização na tela principal. Banco de dados em **PostgreSQL** (Neon).

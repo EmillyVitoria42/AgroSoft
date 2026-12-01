@@ -3,6 +3,7 @@ import { LogOut, Sprout } from 'lucide-react';
 import { api, getToken, setToken } from './api';
 import type { Versao } from './types';
 import { CodigoAtualizacao } from './components/CodigoAtualizacao';
+import { ConsultaRag } from './components/ConsultaRag';
 import { Contas } from './components/Contas';
 import { CrudPage } from './components/CrudPage';
 import { ExtrairNota } from './components/ExtrairNota';
@@ -10,6 +11,7 @@ import { Login } from './components/Login';
 
 type Aba =
   | 'nota'
+  | 'rag'
   | 'fornecedores'
   | 'faturados'
   | 'despesas'
@@ -19,6 +21,7 @@ type Aba =
 
 const ABAS: { id: Aba; rotulo: string }[] = [
   { id: 'nota', rotulo: 'Lançar NF-e' },
+  { id: 'rag', rotulo: 'Consulta IA (RAG)' },
   { id: 'pagar', rotulo: 'Contas a Pagar' },
   { id: 'receber', rotulo: 'Contas a Receber' },
   { id: 'fornecedores', rotulo: 'Fornecedores / Clientes' },
@@ -102,6 +105,8 @@ export function App() {
 
       <main className="max-w-6xl mx-auto p-6">
         {aba === 'nota' && <ExtrairNota />}
+
+        {aba === 'rag' && <ConsultaRag />}
 
         {aba === 'pagar' && <Contas key="pagar" tipo="APAGAR" />}
 

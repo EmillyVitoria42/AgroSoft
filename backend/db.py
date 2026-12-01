@@ -107,6 +107,17 @@ CREATE TABLE IF NOT EXISTS parcela_contas (
     status           VARCHAR(10) NOT NULL DEFAULT 'ATIVO'
                      CHECK (status IN ('ATIVO', 'INATIVO'))
 );
+
+-- Etapa 3 (RAG): vetores dos documentos para a busca semântica.
+-- Vetor guardado como array de números (sem precisar de extensões).
+CREATE TABLE IF NOT EXISTS rag_embeddings (
+    chave          VARCHAR(60) PRIMARY KEY,
+    titulo         VARCHAR(255) NOT NULL,
+    conteudo       TEXT NOT NULL,
+    hash           VARCHAR(64) NOT NULL,
+    embedding      DOUBLE PRECISION[] NOT NULL,
+    atualizado_em  TIMESTAMP NOT NULL DEFAULT now()
+);
 """
 
 
